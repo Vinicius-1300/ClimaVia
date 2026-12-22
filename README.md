@@ -28,8 +28,6 @@ O projeto foi construído para responder a duas perguntas centrais (além de an�
 | **PRF (Polícia Rodoviária Federal)** | Google Drive (`1pIPT4MF_CgK-hNN3pf03JAq6Q5_dJvVj`) | `datatran2021.csv`, `acidentes2022.csv`, `datatran2023.csv`, `datatran2024.csv`, `acidentes2025.csv` (2021–2025) | `datatran*.csv` traz **1 linha por acidente** (30 colunas); `acidentes*.csv` traz **1 linha por pessoa/veículo** (35 colunas). Na camada Silver os dados de 2022 e 2025 são agregados ao grão de `acidente_id` para evitar duplicação. |
 | **DNIT — SNV (Sistema Nacional de Viação)** | Google Drive (`1AvuXgmn9IuQ_JaE8exKnQvd0Ivxprrym`) | 26 planilhas `SNV_202001A.xls` a `SNV_202511A.xls` (`.xls` e `.xlsx`, 2020–2025) | Planilhas possuem metadados nas 2 primeiras linhas (cabeçalho real na linha 3) e pequenas variações de nome (`UF `, `OBRAS`/`Obras`, `Desc Coinc` opcional), tratadas na camada Silver. |
 
-> **Nota de escopo:** O notebook exploratório inicial (`Cópia_de_Untitled6.ipynb`) continha uma requisição isolada para a API `open-meteo` sem uso posterior e referências inativas (`df_acidentes_rmm`). O pipeline oficial foca integralmente nas fontes PRF + SNV.
-
 ---
 
 ## 3. Arquitetura do Data Lake e Fluxo de Metadados
