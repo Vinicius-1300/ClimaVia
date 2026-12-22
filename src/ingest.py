@@ -96,13 +96,13 @@ def run_ingestion(
                 sha256 = compute_sha256(file_path)
                 row_count = _count_raw_rows(file_path)
 
-                uploaded = False
+                uploaded_key = None
                 if storage_client is not None:
-                    uploaded = upload_file_to_storage(
+                    uploaded_key = upload_file_to_storage(
                         file_path,
                         remote_path,
                         client=storage_client,
-                        overwrite=force,
+                        overwrite=True,
                     )
 
                 msg_parts = []
@@ -110,7 +110,15 @@ def run_ingestion(
                     msg_parts.append("arquivo local preservado")
                 else:
                     msg_parts.append("download concluído")
-                msg_parts.append("enviado ao Supabase Storage" if uploaded else "armazenado localmente em data/raw")
+                if uploaded_key:
+                    if uploaded_key.endswith(".gz") and not remote_path.endswith(".gz"):
+                        msg_parts.append(
+                            f"enviado ao Supabase Storage como {uploaded_key} (gzip sem perdas; original >45 MB)"
+                        )
+                    else:
+                        msg_parts.append(f"enviado ao Supabase Storage ({uploaded_key})")
+                else:
+                    msg_parts.append("armazenado localmente em data/raw")
 
                 tracker.finish_load(
                     rec,

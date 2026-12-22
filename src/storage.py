@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import gzip
 import io
+import tempfile
 from pathlib import Path
 from typing import Iterable
 
@@ -20,6 +22,7 @@ from src.config import (
 )
 
 _PG_NULL_TOKEN = "__PG_NULL__"
+_MAX_DIRECT_UPLOAD_BYTES = 45 * 1024 * 1024  # margem segura abaixo do limite de 50 MB do Supabase Free Tier
 
 
 def get_supabase_client() -> Client | None:
@@ -43,29 +46,61 @@ def upload_file_to_storage(
     client: Client | None = None,
     bucket_name: str = SUPABASE_STORAGE_BUCKET,
     overwrite: bool = True,
-) -> bool:
-    """Envia um arquivo local (Raw ou Bronze) para o Supabase Storage."""
+) -> str | None:
+    """Envia um arquivo local (Raw ou Bronze) para o Supabase Storage.
+
+    Se o arquivo ultrapassar 45 MB (limite de 50 MB/arquivo no plano gratuito do Supabase),
+    compacta com gzip sem perdas antes do upload, preservando o arquivo original intacto
+    no disco local e o mesmo conteúdo binário ao descompactar.
+    Retorna a chave remota enviada, ou None se o Storage não estiver configurado.
+    """
     if client is None:
         client = get_supabase_client()
     if client is None:
-        return False
+        return None
 
     ensure_storage_bucket(client, bucket_name)
     remote_key = remote_path.lstrip("/").replace("\\", "/")
+    suffix = local_path.suffix.lower()
     content_type = "application/octet-stream"
-    if local_path.suffix.lower() == ".csv":
+    if suffix == ".csv":
         content_type = "text/csv"
+    elif suffix == ".xls":
+        content_type = "application/vnd.ms-excel"
+    elif suffix == ".xlsx":
+        content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+    file_options = {
+        "content-type": content_type,
+        "upsert": "true" if overwrite else "false",
+    }
+
+    if local_path.stat().st_size > _MAX_DIRECT_UPLOAD_BYTES:
+        remote_key = f"{remote_key}.gz"
+        file_options["content-type"] = "application/gzip"
+        with tempfile.NamedTemporaryFile(suffix=".gz", delete=False) as tmp:
+            tmp_path = Path(tmp.name)
+        try:
+            with local_path.open("rb") as src_fh, gzip.open(tmp_path, "wb", compresslevel=6) as gz_fh:
+                for chunk in iter(lambda: src_fh.read(1024 * 1024), b""):
+                    gz_fh.write(chunk)
+            with tmp_path.open("rb") as fh:
+                client.storage.from_(bucket_name).upload(
+                    path=remote_key,
+                    file=fh,
+                    file_options=file_options,
+                )
+        finally:
+            tmp_path.unlink(missing_ok=True)
+        return remote_key
 
     with local_path.open("rb") as fh:
         client.storage.from_(bucket_name).upload(
             path=remote_key,
             file=fh,
-            file_options={
-                "content-type": content_type,
-                "upsert": "true" if overwrite else "false",
-            },
+            file_options=file_options,
         )
-    return True
+    return remote_key
 
 
 def get_pg_connection() -> psycopg.Connection | None:

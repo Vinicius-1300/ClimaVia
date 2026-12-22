@@ -81,8 +81,8 @@ flowchart LR
 ### Justificativa das Escolhas de Arquitetura e Ferramentas (Opção A)
 - **Arquitetura Medallion (Raw → Bronze → Silver → Gold):** Garante imutabilidade do dado original na `Raw`, rastreabilidade na `Bronze`, qualidade/deduplicação na `Silver` e modelagem analítica orientada às perguntas na `Gold`.
 - **Supabase Híbrido (Storage + PostgreSQL) dentro do Free Tier:**
-  - Os arquivos brutos (`243,6 MB`) + Bronze em Parquet comprimido (`31,9 MB`) somam **`275,5 MB`**, cabendo com folga no limite de **1 GB do Supabase Storage** sem ocupar o limite de **500 MB do PostgreSQL**.
-  - As camadas tratadas/prontas (`silver`, `gold`) e a tabela de controle (`metadata.etl_loads`) vão para o **Supabase PostgreSQL** via streaming `COPY` (`psycopg`), permitindo consultas SQL padronizadas.
+  - Os arquivos brutos (`243,6 MB` locais; `130,1 MB` no Storage com compactação `gzip` sem perdas para os 2 arquivos >45 MB devido ao limite de `50 MB`/objeto do plano gratuito) + Bronze em Parquet comprimido (`31,9 MB`) somam **`162,02 MB` no Supabase Storage** (limite de `1 GB`).
+  - As camadas tratadas/prontas (`silver`, `gold`) e a tabela de controle (`metadata.etl_loads`) estão no **Supabase PostgreSQL**, totalizando **`335 MB`** (limite de `500 MB`), carregadas via streaming `COPY` (`psycopg`).
 - **Python + Pandas + PyArrow + DuckDB:**
   - `gdown` automatiza a coleta no Google Drive.
   - `DuckDB` executa as transformações SQL e o cruzamento temporal por faixa de quilometragem (`a.km BETWEEN s.km_inicial AND s.km_final`, com >99,5% de cobertura em todos os anos) localmente em segundos, além de funcionar como motor SQL local caso as credenciais do Supabase não estejam preenchidas.

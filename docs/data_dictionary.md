@@ -124,7 +124,7 @@ Este documento descreve todas as tabelas da camada **Gold (pronta)** — detalha
 ## 2. Demais Camadas e Metadados (Recomendado)
 
 ### 2.1 Camada Raw (`data/raw/` e bucket `datalake/raw/`)
-- `raw/prf/`: 5 CSVs originais da PRF (`datatran2021.csv`, `acidentes2022.csv`, `datatran2023.csv`, `datatran2024.csv`, `acidentes2025.csv`) mantidos bit a bit sem alterações.
+- `raw/prf/`: 5 CSVs originais da PRF (`datatran2021.csv`, `acidentes2022.csv`, `datatran2023.csv`, `datatran2024.csv`, `acidentes2025.csv`) mantidos bit a bit sem alterações localmente. No bucket `datalake` do Supabase Storage, `acidentes2022.csv` e `acidentes2025.csv` são armazenados como `.csv.gz` (compactação `gzip` sem perdas) para respeitar o limite de `50 MB`/arquivo do plano gratuito, preservando o `sha256` do arquivo original em `metadata.etl_loads`.
 - `raw/snv/`: 26 planilhas originais do DNIT/SNV (`SNV_202001A.xls` a `SNV_202511A.xls`) mantidas sem alterações.
 
 ### 2.2 Camada Bronze (`data/bronze/` e bucket `datalake/bronze/`)
