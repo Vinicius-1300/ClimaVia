@@ -15,8 +15,8 @@ O projeto foi construído para responder a duas perguntas centrais (além de an�
 2. **Há correlação entre mais acidentes fatais e lugares com pistas de menor infraestrutura?**
    - **Sim.** Na análise por categoria de pista (`Q3`), acidentes em **Pista Simples (`9,81%` fatais)** e em trechos **Não Pavimentados / Em Implantação no SNV (`9,55%`)** têm mais do que o **dobro** da letalidade observada em **Pista Dupla (`4,77%`)** e **Pista Múltipla (`4,14%`)**.
    - **Correlação de Pearson em SQL (`Q4`):**
-     - Entre as 27 UFs: `% de acidentes em pista de menor infraestrutura` × `taxa de fatalidade` apresenta **$r = 0{,}628$**; e `% da malha SNV não duplicada` × `taxa de fatalidade` apresenta **$r = 0{,}435$**.
-     - Entre 161 rodovias `BR/UF` (com $\ge 200$ acidentes): **$r = 0{,}512$** (por ocorrência) e **$r = 0{,}396$** (pela extensão não duplicada no SNV).
+     - Entre as 27 UFs: `% de acidentes em pista de menor infraestrutura` × `taxa de fatalidade` apresenta `r = 0,628`; e `% da malha SNV não duplicada` × `taxa de fatalidade` apresenta `r = 0,435`.
+     - Entre 161 rodovias `BR/UF` (com >= 200 acidentes): `r = 0,512` (por ocorrência) e `r = 0,396` (pela extensão não duplicada no SNV).
    - **Agravo por período noturno e ausência de concessão (`Q5`):** Em pistas de menor infraestrutura, durante a **Noite/Transição** e em trechos **sem concessão**, a fatalidade chega a **`14,18%`** (`16,85` mortos/100 acidentes), frente a **`2,83%`** em pistas duplas/múltiplas durante o dia em vias concedidas.
 
 ---
@@ -78,7 +78,7 @@ flowchart LR
     GLD -.->|"log + linhas"| META
 ```
 
-### Justificativa das Escolhas de Arquitetura e Ferramentas (Opção A)
+### Por que escolhemos essa arquitetura e essas ferramentas
 - **Arquitetura Medallion (Raw → Bronze → Silver → Gold):** Garante imutabilidade do dado original na `Raw`, rastreabilidade na `Bronze`, qualidade/deduplicação na `Silver` e modelagem analítica orientada às perguntas na `Gold`.
 - **Supabase Híbrido (Storage + PostgreSQL) dentro do Free Tier:**
   - Os arquivos brutos (`243,6 MB` locais; `130,1 MB` no Storage com compactação `gzip` sem perdas para os 2 arquivos >45 MB devido ao limite de `50 MB`/objeto do plano gratuito) + Bronze em Parquet comprimido (`31,9 MB`) somam **`162,02 MB` no Supabase Storage** (limite de `1 GB`).

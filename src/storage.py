@@ -1,16 +1,13 @@
-"""Integração com Supabase Storage (Raw/Bronze) e Supabase PostgreSQL (Metadata/Silver/Gold)."""
-
-from __future__ import annotations
+"""Helpers do Supabase: Storage (Raw/Bronze) e Postgres (Metadata/Silver/Gold)."""
 
 import gzip
 import io
 import tempfile
 from pathlib import Path
-from typing import Iterable
 
 import pandas as pd
 import psycopg
-from supabase import Client, create_client
+from supabase import create_client
 
 from src.config import (
     SUPABASE_SERVICE_ROLE_KEY,
@@ -25,35 +22,26 @@ _PG_NULL_TOKEN = "__PG_NULL__"
 _MAX_DIRECT_UPLOAD_BYTES = 45 * 1024 * 1024  # margem segura abaixo do limite de 50 MB do Supabase Free Tier
 
 
-def get_supabase_client() -> Client | None:
-    """Cria o cliente oficial do Supabase se URL e service_role estiverem configurados."""
+def get_supabase_client():
     if not is_supabase_storage_configured():
         return None
     return create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
 
-def ensure_storage_bucket(client: Client, bucket_name: str = SUPABASE_STORAGE_BUCKET) -> None:
-    """Cria o bucket no Supabase Storage caso ainda não exista."""
+def ensure_storage_bucket(client, bucket_name=SUPABASE_STORAGE_BUCKET):
     existing = {b.name for b in client.storage.list_buckets()}
     if bucket_name not in existing:
         client.storage.create_bucket(bucket_name, options={"public": False})
 
 
 def upload_file_to_storage(
-    local_path: Path,
-    remote_path: str,
-    *,
-    client: Client | None = None,
-    bucket_name: str = SUPABASE_STORAGE_BUCKET,
-    overwrite: bool = True,
-) -> str | None:
-    """Envia um arquivo local (Raw ou Bronze) para o Supabase Storage.
-
-    Se o arquivo ultrapassar 45 MB (limite de 50 MB/arquivo no plano gratuito do Supabase),
-    compacta com gzip sem perdas antes do upload, preservando o arquivo original intacto
-    no disco local e o mesmo conteúdo binário ao descompactar.
-    Retorna a chave remota enviada, ou None se o Storage não estiver configurado.
-    """
+    local_path,
+    remote_path,
+    client=None,
+    bucket_name=SUPABASE_STORAGE_BUCKET,
+    overwrite=True,
+):
+    # Arquivos > 45 MB vão em gzip porque o plano gratuito do Supabase limita 50 MB por objeto
     if client is None:
         client = get_supabase_client()
     if client is None:
@@ -103,23 +91,21 @@ def upload_file_to_storage(
     return remote_key
 
 
-def get_pg_connection() -> psycopg.Connection | None:
-    """Abre conexão PostgreSQL com o Supabase quando configurada no .env."""
+def get_pg_connection():
     db_url = get_supabase_db_url()
     if not db_url:
         return None
     return psycopg.connect(db_url, autocommit=False)
 
 
-def ensure_pg_schemas(conn: psycopg.Connection, schemas: Iterable[str] = ("metadata", "silver", "gold")) -> None:
-    """Garante os schemas do Data Lake no PostgreSQL."""
+def ensure_pg_schemas(conn, schemas=("metadata", "silver", "gold")):
     with conn.cursor() as cur:
         for schema in schemas:
             cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}";')
     conn.commit()
 
 
-def _pandas_dtype_to_pg(series: pd.Series) -> str:
+def _pandas_dtype_to_pg(series):
     dtype = series.dtype
     if pd.api.types.is_bool_dtype(dtype):
         return "BOOLEAN"
@@ -137,15 +123,14 @@ def _pandas_dtype_to_pg(series: pd.Series) -> str:
 
 
 def load_dataframe_to_postgres(
-    conn: psycopg.Connection,
-    df: pd.DataFrame,
-    schema: str,
-    table: str,
-    *,
-    mode: str = "replace",
-    chunk_size: int = 50_000,
-) -> int:
-    """Carrega um DataFrame Pandas para o Supabase PostgreSQL usando COPY em streaming."""
+    conn,
+    df,
+    schema,
+    table,
+    mode="replace",
+    chunk_size=50_000,
+):
+    # Usa COPY em chunks porque inserir centenas de milhares de linhas via INSERT é muito lento
     if not is_supabase_db_configured():
         return 0
 

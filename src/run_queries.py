@@ -1,10 +1,7 @@
-"""Executa as consultas SQL da camada Gold (no Supabase PostgreSQL se configurado, ou DuckDB local)."""
-
-from __future__ import annotations
+"""Roda as consultas SQL da camada Gold (Supabase Postgres ou DuckDB local)."""
 
 import argparse
 import re
-from pathlib import Path
 
 import duckdb
 import pandas as pd
@@ -15,12 +12,12 @@ from src.storage import get_pg_connection
 SQL_FILE = BASE_DIR / "sql" / "queries_gold.sql"
 
 
-def _parse_named_queries(sql_path: Path) -> list[tuple[str, str]]:
-    """Separa blocos de consulta marcados por `-- [Qn] Título`."""
+def _parse_named_queries(sql_path):
+    # Cada consulta no arquivo começa com um comentário no formato `-- [Qn] Título`
     content = sql_path.read_text(encoding="utf-8")
     pattern = re.compile(r"^--\s*\[(Q\d+)\]\s*(.+)$", re.MULTILINE)
     matches = list(pattern.finditer(content))
-    queries: list[tuple[str, str]] = []
+    queries = []
     for idx, m in enumerate(matches):
         code = m.group(1)
         title = m.group(2).strip()
@@ -31,12 +28,11 @@ def _parse_named_queries(sql_path: Path) -> list[tuple[str, str]]:
     return queries
 
 
-def run_queries(*, target: str = "auto") -> list[tuple[str, pd.DataFrame]]:
-    """Executa todas as queries da camada Gold e imprime os resultados tabulados."""
+def run_queries(target="auto"):
     queries = _parse_named_queries(SQL_FILE)
     use_postgres = target == "postgres" or (target == "auto" and is_supabase_db_configured())
 
-    results: list[tuple[str, pd.DataFrame]] = []
+    results = []
     if use_postgres:
         conn = get_pg_connection()
         if conn is None:
@@ -62,13 +58,13 @@ def run_queries(*, target: str = "auto") -> list[tuple[str, pd.DataFrame]]:
     return results
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Executa consultas SQL analíticas na camada Gold.")
+def main():
+    parser = argparse.ArgumentParser(description="Roda as consultas SQL da camada Gold.")
     parser.add_argument(
         "--target",
         choices=("auto", "duckdb", "postgres"),
         default="auto",
-        help="Define o motor SQL (auto usa Supabase Postgres se configurado no .env).",
+        help="Motor SQL (auto usa Supabase Postgres se estiver no .env).",
     )
     args = parser.parse_args()
     run_queries(target=args.target)

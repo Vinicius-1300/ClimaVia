@@ -1,6 +1,4 @@
-"""Etapa de Ingestão (Camada Raw): baixa arquivos originais sem alterações e registra metadados."""
-
-from __future__ import annotations
+"""Ingestão (Raw): baixa os arquivos originais do Google Drive e registra no controle de cargas."""
 
 import argparse
 import warnings
@@ -21,14 +19,14 @@ from src.metadata import MetadataTracker, compute_sha256, new_run_id
 from src.storage import get_supabase_client, upload_file_to_storage
 
 
-def _count_raw_rows(file_path: Path) -> int:
-    """Conta registros de dados no arquivo bruto sem alterá-lo."""
+def _count_raw_rows(file_path):
     suffix = file_path.suffix.lower()
     if suffix == ".csv":
         with file_path.open("rb") as fh:
             line_count = sum(1 for _ in fh)
         return max(0, line_count - 1)
     if suffix in {".xls", ".xlsx"}:
+        # Nas planilhas do SNV o cabeçalho real fica na linha 3, mas procuramos dinamicamente por BR e UF
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             preview = pd.read_excel(file_path, header=None, nrows=10, dtype=str)
@@ -43,8 +41,7 @@ def _count_raw_rows(file_path: Path) -> int:
     return 0
 
 
-def _download_drive_folder(folder_id: str, output_dir: Path, force: bool = False) -> list[Path]:
-    """Baixa uma pasta pública do Google Drive preservando os arquivos originais."""
+def _download_drive_folder(folder_id, output_dir, force=False):
     output_dir.mkdir(parents=True, exist_ok=True)
     existing_files = sorted(p for p in output_dir.rglob("*") if p.is_file())
     if existing_files and not force:
@@ -59,13 +56,7 @@ def _download_drive_folder(folder_id: str, output_dir: Path, force: bool = False
     return sorted(p for p in output_dir.rglob("*") if p.is_file())
 
 
-def run_ingestion(
-    *,
-    run_id: str | None = None,
-    force: bool = False,
-    tracker: MetadataTracker | None = None,
-) -> list[dict]:
-    """Executa a ingestão completa das fontes PRF e SNV para a camada Raw."""
+def run_ingestion(run_id=None, force=False, tracker=None):
     ensure_directories()
     run_id = run_id or new_run_id()
     tracker = tracker or MetadataTracker()
@@ -76,7 +67,7 @@ def run_ingestion(
         ("DNIT_SNV_GoogleDrive", SNV_DRIVE_FOLDER_ID, RAW_SNV_DIR, "raw/snv"),
     ]
 
-    results: list[dict] = []
+    results = []
     for fonte, folder_id, target_dir, remote_prefix in sources:
         already_present = bool(list(target_dir.rglob("*")))
         try:
@@ -139,9 +130,9 @@ def run_ingestion(
     return results
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Ingestão de dados brutos (PRF e SNV) para a camada Raw.")
-    parser.add_argument("--force", action="store_true", help="Força novo download mesmo se arquivos já existirem.")
+def main():
+    parser = argparse.ArgumentParser(description="Baixa os dados brutos (PRF e SNV) para data/raw.")
+    parser.add_argument("--force", action="store_true", help="Baixa de novo mesmo se já estiver em disco.")
     args = parser.parse_args()
     records = run_ingestion(force=args.force)
     print(f"Ingestão finalizada: {len(records)} arquivos registrados em metadata.etl_loads.")

@@ -1,6 +1,4 @@
-"""Orquestrador ponta a ponta do Data Lake: Raw -> Bronze -> Silver -> Gold -> Consultas SQL."""
-
-from __future__ import annotations
+"""Roda o pipeline completo: Raw -> Bronze -> Silver -> Gold."""
 
 import argparse
 
@@ -11,8 +9,7 @@ from src.metadata import MetadataTracker, new_run_id
 from src.silver import run_silver
 
 
-def run_pipeline(*, force_ingest: bool = False) -> None:
-    """Executa todas as etapas do Data Lake compartilhando o mesmo run_id de auditoria."""
+def run_pipeline(force_ingest=False):
     run_id = new_run_id()
     tracker = MetadataTracker()
 
@@ -37,9 +34,9 @@ def run_pipeline(*, force_ingest: bool = False) -> None:
     print("Pipeline concluído! Histórico completo em metadata.etl_loads.")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Executa o pipeline completo do Data Lake.")
-    parser.add_argument("--force-ingest", action="store_true", help="Força novo download da camada Raw.")
+def main():
+    parser = argparse.ArgumentParser(description="Roda o pipeline completo do Data Lake.")
+    parser.add_argument("--force-ingest", action="store_true", help="Baixa novamente os arquivos da camada Raw.")
     args = parser.parse_args()
     run_pipeline(force_ingest=args.force_ingest)
 

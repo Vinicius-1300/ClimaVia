@@ -1,6 +1,4 @@
-"""Configurações centralizadas do Data Lake (caminhos locais, fontes e Supabase)."""
-
-from __future__ import annotations
+"""Configurações do projeto (pastas locais, links das fontes e Supabase)."""
 
 import os
 from pathlib import Path
@@ -23,11 +21,11 @@ GOLD_DIR = DATA_DIR / "gold"
 METADATA_DIR = DATA_DIR / "metadata"
 DUCKDB_PATH = DATA_DIR / "datalake.duckdb"
 
-# Fontes públicas do Google Drive usadas no projeto original
+# Pastas públicas do Google Drive com os dados de entrada
 PRF_DRIVE_FOLDER_ID = "1pIPT4MF_CgK-hNN3pf03JAq6Q5_dJvVj"
 SNV_DRIVE_FOLDER_ID = "1AvuXgmn9IuQ_JaE8exKnQvd0Ivxprrym"
 
-# Configurações Supabase (Opção A: Storage para Raw/Bronze + Postgres para Metadata/Silver/Gold)
+# Supabase: Storage guarda Raw/Bronze e Postgres guarda Metadata/Silver/Gold
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 SUPABASE_STORAGE_BUCKET = os.getenv("SUPABASE_STORAGE_BUCKET", "datalake").strip() or "datalake"
@@ -35,8 +33,7 @@ SUPABASE_DB_PASSWORD = os.getenv("SUPABASE_DB_PASSWORD", "").strip()
 _SUPABASE_DB_URL_ENV = os.getenv("SUPABASE_DB_URL", "").strip()
 
 
-def get_supabase_db_url() -> str:
-    """Retorna a URI PostgreSQL do Supabase, se configurada no .env."""
+def get_supabase_db_url():
     if _SUPABASE_DB_URL_ENV:
         return _SUPABASE_DB_URL_ENV
     if SUPABASE_URL and SUPABASE_DB_PASSWORD:
@@ -48,18 +45,15 @@ def get_supabase_db_url() -> str:
     return ""
 
 
-def is_supabase_storage_configured() -> bool:
-    """Indica se URL e service_role key do Supabase Storage estão configuradas."""
+def is_supabase_storage_configured():
     return bool(SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
 
 
-def is_supabase_db_configured() -> bool:
-    """Indica se a conexão PostgreSQL do Supabase está configurada."""
+def is_supabase_db_configured():
     return bool(get_supabase_db_url())
 
 
-def ensure_directories() -> None:
-    """Garante que a estrutura local de camadas do Data Lake exista."""
+def ensure_directories():
     for path in (
         RAW_PRF_DIR,
         RAW_SNV_DIR,

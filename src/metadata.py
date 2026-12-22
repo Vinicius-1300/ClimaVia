@@ -1,12 +1,8 @@
-"""Controle de metadados de cargas (etl_loads) em DuckDB local e Supabase PostgreSQL."""
-
-from __future__ import annotations
+"""Controle de cargas (metadata.etl_loads) no DuckDB local e no Supabase."""
 
 import hashlib
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any
 
 import duckdb
 import pandas as pd
@@ -33,8 +29,7 @@ ETL_LOADS_COLUMNS = [
 ]
 
 
-def compute_sha256(path: Path) -> str:
-    """Calcula SHA-256 em streaming para rastrear integridade do arquivo bruto."""
+def compute_sha256(path):
     digest = hashlib.sha256()
     with path.open("rb") as fh:
         for block in iter(lambda: fh.read(1024 * 1024), b""):
@@ -42,24 +37,21 @@ def compute_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def new_run_id() -> str:
-    """Gera identificador único de execução do pipeline."""
+def new_run_id():
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     return f"run_{ts}_{uuid.uuid4().hex[:8]}"
 
 
 class MetadataTracker:
-    """Registra eventos de ingestão e transformação na tabela metadata.etl_loads."""
-
-    def __init__(self, duckdb_path: Path = DUCKDB_PATH) -> None:
+    def __init__(self, duckdb_path=DUCKDB_PATH):
         ensure_directories()
         self.duckdb_path = duckdb_path
         self._init_local_table()
 
-    def _connect_duckdb(self) -> duckdb.DuckDBPyConnection:
+    def _connect_duckdb(self):
         return duckdb.connect(str(self.duckdb_path))
 
-    def _init_local_table(self) -> None:
+    def _init_local_table(self):
         with self._connect_duckdb() as con:
             con.execute("CREATE SCHEMA IF NOT EXISTS metadata;")
             con.execute(
@@ -85,14 +77,7 @@ class MetadataTracker:
             )
 
     @staticmethod
-    def start_load(
-        run_id: str,
-        fonte: str,
-        camada: str,
-        tabela_destino: str,
-        arquivo_origem: str,
-    ) -> dict[str, Any]:
-        """Cria um registro inicial de carga antes da execução da tarefa."""
+    def start_load(run_id, fonte, camada, tabela_destino, arquivo_origem):
         return {
             "load_id": str(uuid.uuid4()),
             "run_id": run_id,
@@ -113,16 +98,14 @@ class MetadataTracker:
 
     def finish_load(
         self,
-        record: dict[str, Any],
-        *,
-        status: str,
-        num_linhas_lidas: int = 0,
-        num_linhas_gravadas: int = 0,
-        tamanho_bytes: int | None = None,
-        sha256: str | None = None,
-        mensagem: str = "",
-    ) -> dict[str, Any]:
-        """Finaliza e persiste o registro de carga na tabela metadata.etl_loads."""
+        record,
+        status,
+        num_linhas_lidas=0,
+        num_linhas_gravadas=0,
+        tamanho_bytes=None,
+        sha256=None,
+        mensagem="",
+    ):
         end_ts = datetime.now(timezone.utc)
         start_ts = record["data_hora_inicio"]
         record.update(
@@ -140,7 +123,7 @@ class MetadataTracker:
         self._persist_record(record)
         return record
 
-    def _persist_record(self, record: dict[str, Any]) -> None:
+    def _persist_record(self, record):
         df_rec = pd.DataFrame([record], columns=ETL_LOADS_COLUMNS)
         with self._connect_duckdb() as con:
             con.register("_tmp_etl_rec", df_rec)
@@ -163,13 +146,11 @@ class MetadataTracker:
                 """
             )
 
-    def read_all(self) -> pd.DataFrame:
-        """Retorna todo o histórico de cargas registrado localmente."""
+    def read_all(self):
         with self._connect_duckdb() as con:
             return con.execute("SELECT * FROM metadata.etl_loads ORDER BY data_hora_inicio").df()
 
-    def sync_to_supabase(self) -> int:
-        """Sincroniza a tabela de controle metadata.etl_loads para o PostgreSQL do Supabase."""
+    def sync_to_supabase(self):
         if not is_supabase_db_configured():
             return 0
         df = self.read_all()

@@ -1,11 +1,8 @@
-"""Camada Bronze (Bruta): persiste os dados originais sem alterações de conteúdo + colunas de rastreabilidade."""
-
-from __future__ import annotations
+"""Camada Bronze: salva os dados brutos em Parquet sem alterar valores + colunas de rastreio."""
 
 import argparse
 import warnings
 from datetime import datetime, timezone
-from pathlib import Path
 
 import pandas as pd
 
@@ -20,8 +17,8 @@ from src.metadata import MetadataTracker, compute_sha256, new_run_id
 from src.storage import get_supabase_client, upload_file_to_storage
 
 
-def _detect_snv_header_row(file_path: Path) -> int:
-    """Identifica dinamicamente a linha de cabeçalho real ('BR' e 'UF') nas planilhas do SNV."""
+def _detect_snv_header_row(file_path):
+    # As planilhas do SNV têm metadados no topo; achamos a linha real pelo par BR/UF
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         preview = pd.read_excel(file_path, header=None, nrows=10, dtype=str)
@@ -32,8 +29,7 @@ def _detect_snv_header_row(file_path: Path) -> int:
     raise ValueError(f"Cabeçalho (BR/UF) não encontrado nas primeiras linhas de {file_path.name}")
 
 
-def _add_traceability(df: pd.DataFrame, *, source_file: str, source_system: str, run_id: str) -> pd.DataFrame:
-    """Acrescenta colunas padronizadas de rastreabilidade sem modificar as colunas originais."""
+def _add_traceability(df, source_file, source_system, run_id):
     out = df.copy()
     out["_source_file"] = source_file
     out["_source_system"] = source_system
@@ -42,12 +38,8 @@ def _add_traceability(df: pd.DataFrame, *, source_file: str, source_system: str,
     return out
 
 
-def _process_prf_to_bronze(
-    tracker: MetadataTracker,
-    run_id: str,
-    storage_client,
-) -> list[dict]:
-    records: list[dict] = []
+def _process_prf_to_bronze(tracker, run_id, storage_client):
+    records = []
     prf_files = sorted(RAW_PRF_DIR.glob("*.csv"))
     if not prf_files:
         raise FileNotFoundError(f"Nenhum CSV da PRF encontrado em {RAW_PRF_DIR}. Execute src.ingest primeiro.")
@@ -105,12 +97,8 @@ def _process_prf_to_bronze(
     return records
 
 
-def _process_snv_to_bronze(
-    tracker: MetadataTracker,
-    run_id: str,
-    storage_client,
-) -> list[dict]:
-    records: list[dict] = []
+def _process_snv_to_bronze(tracker, run_id, storage_client):
+    records = []
     snv_files = sorted(RAW_SNV_DIR.glob("*.xls*"))
     if not snv_files:
         raise FileNotFoundError(f"Nenhuma planilha SNV encontrada em {RAW_SNV_DIR}. Execute src.ingest primeiro.")
@@ -173,8 +161,7 @@ def _process_snv_to_bronze(
     return records
 
 
-def run_bronze(*, run_id: str | None = None, tracker: MetadataTracker | None = None) -> list[dict]:
-    """Executa toda a carga da camada Raw para a camada Bronze."""
+def run_bronze(run_id=None, tracker=None):
     ensure_directories()
     run_id = run_id or new_run_id()
     tracker = tracker or MetadataTracker()
@@ -187,8 +174,8 @@ def run_bronze(*, run_id: str | None = None, tracker: MetadataTracker | None = N
     return results
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Transforma arquivos Raw em camada Bronze (Parquet + rastreabilidade).")
+def main():
+    parser = argparse.ArgumentParser(description="Converte arquivos Raw para Parquet na camada Bronze.")
     parser.parse_args()
     records = run_bronze()
     print(f"Camada Bronze concluída: {len(records)} arquivos processados.")

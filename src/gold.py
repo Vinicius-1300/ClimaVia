@@ -1,6 +1,4 @@
-"""Camada Gold (Pronta): modelagem analítica respondendo fatalidade e infraestrutura viária."""
-
-from __future__ import annotations
+"""Camada Gold: tabelas prontas para as consultas de fatalidade e infraestrutura."""
 
 import argparse
 
@@ -12,12 +10,8 @@ from src.metadata import MetadataTracker, compute_sha256, new_run_id
 from src.storage import get_pg_connection, load_dataframe_to_postgres
 
 
-def _build_fato_acidentes_infraestrutura(
-    con: duckdb.DuckDBPyConnection,
-    tracker: MetadataTracker,
-    run_id: str,
-) -> pd.DataFrame:
-    """Cruza acidentes únicos (PRF) com o trecho vigente do SNV/DNIT (1 linha por acidente)."""
+def _build_fato_acidentes_infraestrutura(con, tracker, run_id):
+    # Cruza cada acidente (PRF) com o trecho correspondente do SNV vigente na data
     rec = tracker.start_load(
         run_id=run_id,
         fonte="Silver_PRF_SNV",
@@ -187,12 +181,7 @@ def _build_fato_acidentes_infraestrutura(
         raise
 
 
-def _build_resumo_localidade_fatalidade(
-    con: duckdb.DuckDBPyConnection,
-    tracker: MetadataTracker,
-    run_id: str,
-) -> pd.DataFrame:
-    """Agrega fatalidade e infraestrutura da malha SNV no grão único de UF (unidade federativa)."""
+def _build_resumo_localidade_fatalidade(con, tracker, run_id):
     rec = tracker.start_load(
         run_id=run_id,
         fonte="Gold_Fato_Silver_SNV",
@@ -285,12 +274,7 @@ def _build_resumo_localidade_fatalidade(
         raise
 
 
-def _build_resumo_rodovia_uf(
-    con: duckdb.DuckDBPyConnection,
-    tracker: MetadataTracker,
-    run_id: str,
-) -> pd.DataFrame:
-    """Agrega fatalidade e infraestrutura da malha SNV no grão único de rodovia por UF (uf + br)."""
+def _build_resumo_rodovia_uf(con, tracker, run_id):
     rec = tracker.start_load(
         run_id=run_id,
         fonte="Gold_Fato_Silver_SNV",
@@ -380,8 +364,7 @@ def _build_resumo_rodovia_uf(
         raise
 
 
-def run_gold(*, run_id: str | None = None, tracker: MetadataTracker | None = None) -> dict[str, int]:
-    """Constrói as tabelas da camada Gold e sincroniza com o Supabase Postgres se configurado."""
+def run_gold(run_id=None, tracker=None):
     ensure_directories()
     run_id = run_id or new_run_id()
     tracker = tracker or MetadataTracker()
@@ -409,7 +392,7 @@ def run_gold(*, run_id: str | None = None, tracker: MetadataTracker | None = Non
     }
 
 
-def main() -> None:
+def main():
     parser = argparse.ArgumentParser(description="Constrói a camada Gold (pronta para análise SQL).")
     parser.parse_args()
     counts = run_gold()

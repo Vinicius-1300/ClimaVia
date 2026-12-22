@@ -1,10 +1,7 @@
-"""Camada Silver (Tratada): padronização de nomes, tipagem correta, tratamento de nulos e deduplicação."""
-
-from __future__ import annotations
+"""Camada Silver: padroniza colunas/tipos, trata nulos e remove duplicatas."""
 
 import argparse
 import re
-from pathlib import Path
 
 import duckdb
 import pandas as pd
@@ -35,12 +32,7 @@ END
 """
 
 
-def _build_silver_acidentes(
-    con: duckdb.DuckDBPyConnection,
-    tracker: MetadataTracker,
-    run_id: str,
-) -> pd.DataFrame:
-    """Padroniza e consolida datatran*.parquet e acidentes*.parquet no grão único de acidente."""
+def _build_silver_acidentes(con, tracker, run_id):
     prf_parquets = sorted((BRONZE_DIR / "prf").glob("*.parquet"))
     if not prf_parquets:
         raise FileNotFoundError(f"Nenhum arquivo Parquet encontrado em {BRONZE_DIR / 'prf'}.")
@@ -252,7 +244,7 @@ def _build_silver_acidentes(
         raise
 
 
-def _parse_snv_version(filename: str) -> tuple[int, str]:
+def _parse_snv_version(filename):
     match = re.search(r"SNV_(\d{6})([A-Za-z]*)", filename)
     if not match:
         raise ValueError(f"Não foi possível extrair a versão do nome do arquivo SNV: {filename}")
@@ -261,7 +253,7 @@ def _parse_snv_version(filename: str) -> tuple[int, str]:
     return yyyymm, label
 
 
-def _clean_nullable_str(series: pd.Series, *, upper: bool = False) -> pd.Series:
+def _clean_nullable_str(series, upper=False):
     cleaned = series.astype(str).str.strip()
     cleaned = cleaned.replace({"": pd.NA, "-": pd.NA, "nan": pd.NA, "None": pd.NA, "NaN": pd.NA})
     if upper:
@@ -269,17 +261,12 @@ def _clean_nullable_str(series: pd.Series, *, upper: bool = False) -> pd.Series:
     return cleaned
 
 
-def _parse_br_decimal(series: pd.Series) -> pd.Series:
+def _parse_br_decimal(series):
     txt = series.astype(str).str.strip().str.replace(",", ".", regex=False)
     return pd.to_numeric(txt, errors="coerce")
 
 
-def _build_silver_snv(
-    con: duckdb.DuckDBPyConnection,
-    tracker: MetadataTracker,
-    run_id: str,
-) -> pd.DataFrame:
-    """Padroniza os 26 arquivos do SNV/DNIT (colunas, tipos, versões) e remove duplicatas."""
+def _build_silver_snv(con, tracker, run_id):
     snv_parquets = sorted((BRONZE_DIR / "snv").glob("*.parquet"))
     if not snv_parquets:
         raise FileNotFoundError(f"Nenhum arquivo Parquet encontrado em {BRONZE_DIR / 'snv'}.")
@@ -399,8 +386,7 @@ def _build_silver_snv(
         raise
 
 
-def run_silver(*, run_id: str | None = None, tracker: MetadataTracker | None = None) -> dict[str, int]:
-    """Executa todas as transformações da camada Silver e envia ao Supabase Postgres se configurado."""
+def run_silver(run_id=None, tracker=None):
     ensure_directories()
     run_id = run_id or new_run_id()
     tracker = tracker or MetadataTracker()
@@ -425,7 +411,7 @@ def run_silver(*, run_id: str | None = None, tracker: MetadataTracker | None = N
     }
 
 
-def main() -> None:
+def main():
     parser = argparse.ArgumentParser(description="Constrói a camada Silver (limpa, tipada e sem duplicatas).")
     parser.parse_args()
     counts = run_silver()
